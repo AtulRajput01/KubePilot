@@ -1,0 +1,35 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kubepilot-config
+  namespace: kubepilot
+  labels:
+    app: kubepilot
+data:
+  PORT: "8080"
+  # Use "all" to monitor across all namespaces, or specify a single namespace
+  DEFAULT_NAMESPACE: "all"
+  # Master gate for write actions (still requires UI Write Mode ON + attached SA RBAC)
+  KUBEPILOT_ALLOW_ACTIONS: "true"
+
+  # SQLite Knowledge Base & Project Context Discovery
+  # Leave empty to default to Live Cluster Auto-Discovery; set mounted paths (e.g. /mnt/docs/README.md) if preloading custom docs.
+  KUBEPILOT_DB_PATH: "/app/data/kubepilot.db"
+  KUBEPILOT_CONTEXT_DOCS: ""
+
+  # Optional LLM provider override (leave blank to auto-detect from whichever API key is in secret.yaml):
+  # openai | gemini | google | anthropic | deepseek | openrouter | ollama | custom
+  LLM_PROVIDER: ""
+  # Optional model override (e.g. gpt-4o, gemini-2.5-flash, claude-3-5-sonnet-latest, deepseek-chat, openai/gpt-4o)
+  LLM_MODEL: ""
+  # Optional custom or self-hosted router endpoint (e.g. http://litellm-proxy.ai.svc.cluster.local:4000/v1/chat/completions)
+  LLM_BASE_URL: ""
+
+  # Optional Langfuse observability host (supports LANGFUSE_BASE_URL or LANGFUSE_HOST)
+  LANGFUSE_BASE_URL: "https://cloud.langfuse.com"
+  LANGFUSE_HOST: "https://cloud.langfuse.com"
+
+  # Portal Authentication (password lives in secret.yaml -> KUBEPILOT_AUTH_PASSWORD)
+  KUBEPILOT_AUTH_ENABLED: "true"
+  KUBEPILOT_AUTH_USERNAME: "admin"
+  KUBEPILOT_AUTH_TTL_SECONDS: "43200"

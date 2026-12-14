@@ -1,0 +1,53 @@
+# Version Control & Ignore Files
+.git
+.gitignore
+.dockerignore
+
+# Secrets & Credentials (never send into Docker build context)
+.env
+.env.*
+secret.yaml
+secrets.yaml
+*.secret.yaml
+*.pem
+*.key
+*.crt
+kubeconfig
+*.kubeconfig
+
+# Kubernetes Manifests (not needed inside app container)
+access/
+configmap.yaml
+deployment.yaml
+kustomization.yaml
+pv.yaml
+pvc.yaml
+service.yaml
+
+# Sample docs (do not bake local README.md as default context)
+README.md
+
+# Local SQLite database & Eval artifacts
+data/
+evals/
+*.db
+*.db-wal
+*.db-shm
+
+# Python Caches & Virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Editor, OS & Logs
+.vscode/
+.idea/
+*.log
+.DS_Store
+Thumbs.db

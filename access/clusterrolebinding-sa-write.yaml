@@ -1,0 +1,14 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kubepilot-sa-write-binding
+  labels:
+    app.kubernetes.io/name: kubepilot
+subjects:
+  - kind: ServiceAccount
+    name: kubepilot-sa
+    namespace: kubepilot
+roleRef:
+  kind: ClusterRole
+  name: kubepilot-write-role
+  apiGroup: rbac.authorization.k8s.io

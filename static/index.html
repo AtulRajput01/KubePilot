@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KubePilot — Kubernetes AI Diagnostic Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css" />
+  <!-- Marked parser for Markdown -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+<body>
+  <div class="app-container auth-locked" id="app-container">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">
+          <img src="/static/kubepilot_avatar.svg" alt="KubePilot logo" class="brand-logo-img" />
+        </div>
+        <div class="brand-text">
+          <h2>KubePilot</h2>
+          <span class="badge badge-ns" id="active-namespace-badge">all namespaces</span>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-btn active" data-tab="tab-chat" id="nav-chat-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+          </svg>
+          <span>KubePilot AI Chat</span>
+        </button>
+        <button class="nav-btn" data-tab="tab-health" id="nav-health-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+          </svg>
+          <span>Cluster Health Grid</span>
+        </button>
+        <button class="nav-btn" data-tab="tab-context" id="nav-context-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          </svg>
+          <span>Project Context DB</span>
+        </button>
+        <button class="nav-btn" data-tab="tab-langfuse" id="nav-langfuse-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="20" x2="18" y2="10"></line>
+            <line x1="12" y1="20" x2="12" y2="4"></line>
+            <line x1="6" y1="20" x2="6" y2="14"></line>
+          </svg>
+          <span>Langfuse Telemetry & Cost</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="auth-user-row" id="auth-user-box" style="display: none;">
+          <span class="auth-user-label" id="auth-user-label">Signed in</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="auth-logout-btn">Logout</button>
+        </div>
+        <div class="status-indicator">
+          <span class="pulse-dot" id="gateway-status-dot"></span>
+          <span class="status-lbl" id="gateway-status-lbl">Gateway: Checking RBAC...</span>
+        </div>
+        <div class="version-tag" id="llm-status-tag">KubePilot v1.3 • Parlant AI</div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar-title">
+          <h1 id="page-title">KubePilot — Kubernetes AI Assistant</h1>
+          <p id="page-subtitle">Plain-English Kubernetes troubleshooting & RBAC-aware operations powered by Parlant guidelines</p>
+        </div>
+        <div class="topbar-actions">
+          <div class="model-selector">
+            <label for="namespace-selector">Namespace:</label>
+            <select id="namespace-selector">
+              <option value="all" selected>All Namespaces</option>
+            </select>
+          </div>
+          <div class="model-selector">
+            <label for="agent-model">Model:</label>
+            <input type="text" id="agent-model" value="" placeholder="Auto (Active Config)" title="Leave empty to use active ConfigMap/LLM Config model, or type any model ID override" />
+          </div>
+          <button class="btn btn-secondary" id="llm-config-btn" type="button">
+            ⚙️ Configure LLM
+          </button>
+          <button class="btn btn-write-off" id="write-mode-btn" type="button">
+            🔒 Enable Write Mode
+          </button>
+          <button class="btn btn-secondary" id="refresh-data-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M23 4v6h-6"></path>
+              <path d="M1 20v-6h6"></path>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+            Sync Health
+          </button>
+        </div>
+      </header>
+
+      <!-- TAB 1: AI Chat Assistant -->
+      <section class="tab-content active" id="tab-chat">
+        <div class="chat-container">
+          <!-- Persistent Last-3 Sessions Bar -->
+          <div class="chat-sessions-bar">
+            <span class="preset-label">💬 Saved Chats (Last 3):</span>
+            <div class="chat-sessions-list" id="chat-sessions-list"></div>
+            <button type="button" class="btn btn-secondary btn-sm" id="new-chat-btn">+ New Chat</button>
+          </div>
+          <div class="session-context-banner" id="session-context-banner" style="display: none;"></div>
+
+          <!-- Preset Prompts Header -->
+          <div class="preset-prompts">
+            <span class="preset-label">Quick Prompts:</span>
+            <button class="chip-btn" data-query="Why is notification-worker failing and how do I fix it?">🔥 Troubleshoot Failing Pod</button>
+            <button class="chip-btn" data-query="Show me all deployments and workload health">🚀 List Deployments</button>
+            <button class="chip-btn" data-query="Show me services and ingress routes">🌐 Services & Ingress</button>
+            <button class="chip-btn" data-query="Check my RBAC permissions and action capabilities">🔐 Check RBAC Access</button>
+            <button class="chip-btn" data-query="Restart notification-worker pod">⚡ Restart Failing Pod</button>
+            <button class="chip-btn" data-query="Show me recent warning events in the cluster">⚠️ Warning Events</button>
+          </div>
+
+          <!-- Chat History Window -->
+          <div class="chat-messages" id="chat-messages">
+            <!-- Welcome Bot Message -->
+            <div class="message-wrapper assistant">
+              <div class="avatar"><img src="/static/kubepilot_avatar.svg" alt="" class="avatar-img" /></div>
+              <div class="message-body">
+                <div class="message-header">
+                  <span class="author">KubePilot Assistant</span>
+                  <span class="time">Just now</span>
+                </div>
+                <div class="message-text">
+                  Hello! I am <strong>KubePilot</strong>, your Kubernetes AI Diagnostic &amp; Operations Assistant powered by the <strong>Parlant framework</strong> and an <strong>RBAC-aware gateway</strong>.
+                  <br><br>
+                  Ask in plain English or paste error logs to:
+                  <ul>
+                    <li>🛠️ Troubleshoot failing pods (<code>CrashLoopBackOff</code>, <code>OOMKilled</code>, <code>ImagePullBackOff</code>) using live logs, events &amp; configs.</li>
+                    <li>🌐 Inspect Deployments, Services, Ingresses, Nodes, and Secrets metadata across namespaces.</li>
+                    <li>⚡ Execute remediation actions (restart pods, rollout restart, scale deployments) when your Kubernetes RBAC permissions allow it.</li>
+                  </ul>
+                  Every response is tracked in real-time via <strong>Langfuse</strong> for token usage, latency, and cost telemetry.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Chat Input Controls -->
+          <div class="chat-input-bar">
+            <form id="chat-form">
+              <input type="text" id="chat-input" placeholder="Ask KubePilot (e.g. 'Show me error logs for failing pods' or 'List all deployments')..." autocomplete="off" required />
+              <button type="submit" class="btn btn-primary" id="send-btn">
+                <span>Send Query</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="22" y1="2" x2="11" y2="13"></line>
+                  <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                </svg>
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Cluster Health Grid -->
+      <section class="tab-content" id="tab-health">
+        <div class="k8s-grid-layout">
+          <!-- Summary Cards -->
+          <div class="stat-cards-grid">
+            <div class="stat-card">
+              <div class="stat-title">Overall Status</div>
+              <div class="stat-value text-success" id="stat-overall">HEALTHY</div>
+              <div class="stat-sub" id="stat-namespace">Scope: all namespaces</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-title">Total Pods</div>
+              <div class="stat-value" id="stat-total-pods">0</div>
+              <div class="stat-sub">All workloads</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-title">Unhealthy / CrashLoop</div>
+              <div class="stat-value text-danger" id="stat-unhealthy">0</div>
+              <div class="stat-sub">Requires attention</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-title">Warning Events</div>
+              <div class="stat-value text-warning" id="stat-warnings">0</div>
+              <div class="stat-sub">Recent events</div>
+            </div>
+          </div>
+
+          <!-- Pods Table -->
+          <div class="panel">
+            <div class="panel-header">
+              <h3>📦 Active Kubernetes Pods</h3>
+              <span class="badge badge-info" id="pods-count-badge">0 Pods</span>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Pod Name</th>
+                    <th>Namespace</th>
+                    <th>Phase</th>
+                    <th>Restarts</th>
+                    <th>Container State</th>
+                    <th>Node</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="pods-table-body">
+                  <!-- JS populated -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Log Viewer Modal / Drawer -->
+          <div class="panel">
+            <div class="panel-header" style="gap: 0.75rem; flex-wrap: wrap;">
+              <div>
+                <h3>📜 Container Log Viewer</h3>
+                <span class="text-muted" id="active-log-pod" style="font-size: 0.82rem;">Select a pod to view tail logs</span>
+              </div>
+              <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+                <select id="log-container-select" title="Select container" style="padding: 0.3rem 0.55rem; border-radius: 6px; background: var(--bg-dark, #0f172a); color: var(--text-main, #e2e8f0); border: 1px solid var(--border-color, #334155); font-size: 0.8rem;" disabled>
+                  <option value="">Container: (select pod)</option>
+                </select>
+                <label style="display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.78rem; color: var(--text-muted); cursor: pointer;">
+                  <input type="checkbox" id="log-previous-check" />
+                  Previous (crashed)
+                </label>
+                <label style="display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.78rem; color: var(--text-muted); cursor: pointer;">
+                  <input type="checkbox" id="log-auto-tail-check" />
+                  Live Tail (3s)
+                </label>
+                <button type="button" class="btn btn-secondary btn-sm" id="log-refresh-btn" disabled>Refresh</button>
+              </div>
+            </div>
+            <div class="log-console" id="log-console">
+              <pre class="log-pre">Click 'View Logs' on any pod above to inspect stdout/stderr logs in real-time...</pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2.5: Project Context DB -->
+      <section class="tab-content" id="tab-context">
+        <div class="k8s-grid-layout">
+          <div class="panel">
+            <div class="panel-header" style="gap: 0.75rem; flex-wrap: wrap;">
+              <div>
+                <h3>📚 Active Project Context (<span id="ctx-project-title">Loading...</span>)</h3>
+                <span class="badge badge-info" id="ctx-mode-badge" style="margin-top: 0.25rem; display: inline-block;">Live Cluster Discovery</span>
+              </div>
+              <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                <select id="ctx-active-selector" title="Select active context source" style="padding: 0.35rem 0.6rem; border-radius: 6px; background: var(--bg-dark, #0f172a); color: var(--text-main, #e2e8f0); border: 1px solid var(--border-color, #334155); font-size: 0.82rem;">
+                  <option value="live">🌐 Live Cluster Auto-Discovery</option>
+                </select>
+                <button type="button" class="btn btn-primary btn-sm" id="ctx-discover-btn">🌐 Discover Live Cluster</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="ctx-sync-btn">Sync Configured Docs</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="ctx-clear-btn">Clear Saved Docs</button>
+              </div>
+            </div>
+            <p id="ctx-overview-text" class="text-muted" style="margin: 0.35rem 0 0.85rem; font-size: 0.84rem; line-height: 1.45;">
+              Discovering active context from Kubernetes cluster...
+            </p>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Document Path</th>
+                    <th>Title</th>
+                    <th>Sections</th>
+                    <th>Topology Links</th>
+                    <th>Updated</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="ctx-docs-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h3>📝 Load Custom Project Context (Optional README.md or Architecture Markdown)</h3>
+            </div>
+            <div class="form-grid">
+              <div class="form-field">
+                <label for="ctx-file-input">Upload Local Markdown File (Recommended when running in EKS/cluster)</label>
+                <input type="file" id="ctx-file-input" accept=".md,.txt,text/markdown" />
+              </div>
+              <div class="form-field">
+                <label for="ctx-source-path">Or Enter Server File Path / Raw HTTPS URL</label>
+                <input type="text" id="ctx-source-path" value="" placeholder="e.g. /path/to/README.md or https://raw.githubusercontent.com/.../README.md" />
+              </div>
+              <div class="form-field">
+                <label for="ctx-markdown-input">Or Paste Markdown Content Directly (optional if file/URL provided)</label>
+                <textarea id="ctx-markdown-input" rows="5" placeholder="Paste your project README.md or architecture docs here..."></textarea>
+              </div>
+              <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; color: var(--text-muted); cursor: pointer;">
+                  <input type="checkbox" id="ctx-replace-checkbox" />
+                  Replace other saved docs
+                </label>
+                <button type="button" class="btn btn-primary btn-sm" id="ctx-save-btn">Load &amp; Activate Context</button>
+                <span id="ctx-save-status" class="text-muted" style="font-size: 0.82rem;"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h3>🔗 Active Service &amp; Ingress Topology</h3>
+              <span class="badge badge-info" id="ctx-edges-badge">0 Links</span>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Source</th>
+                    <th>Relation</th>
+                    <th>Target</th>
+                    <th>Detail</th>
+                  </tr>
+                </thead>
+                <tbody id="ctx-topology-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Langfuse Telemetry & Cost -->
+      <section class="tab-content" id="tab-langfuse">
+        <div class="langfuse-layout">
+          <!-- KPI Cards -->
+          <div class="stat-cards-grid">
+            <div class="stat-card accent-card">
+              <div class="stat-title">Langfuse Integration</div>
+              <div class="stat-value text-accent" id="lf-status">CONNECTED</div>
+              <div class="stat-sub">Host: cloud.langfuse.com</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-title">Total AI Cost</div>
+              <div class="stat-value" id="lf-total-cost">$0.0000</div>
+              <div class="stat-sub">Across all queries</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-title">Prompt Tokens</div>
+              <div class="stat-value" id="lf-prompt-tokens">0</div>
+              <div class="stat-sub">Input telemetry</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-title">Completion Tokens</div>
+              <div class="stat-value" id="lf-completion-tokens">0</div>
+              <div class="stat-sub">Output generation</div>
+            </div>
+          </div>
+
+          <!-- Traces Table -->
+          <div class="panel">
+            <div class="panel-header">
+              <h3>⚡ Live Langfuse Traces & Token Metrics</h3>
+              <span class="badge badge-accent">Real-Time Telemetry</span>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Trace ID</th>
+                    <th>Model</th>
+                    <th>User Query</th>
+                    <th>Latency</th>
+                    <th>Prompt Tokens</th>
+                    <th>Completion Tokens</th>
+                    <th>Est. Cost ($)</th>
+                  </tr>
+                </thead>
+                <tbody id="traces-table-body">
+                  <!-- JS populated -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Permission Confirmation Modal -->
+  <div class="modal-backdrop" id="permission-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-title">Permission Required</h3>
+      </div>
+      <div class="modal-body">
+        <p id="modal-description"></p>
+        <div class="modal-details" id="modal-details"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="modal-cancel-btn">Cancel</button>
+        <button type="button" class="btn btn-primary" id="modal-confirm-btn">Approve</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LLM Configuration Modal -->
+  <div class="modal-backdrop" id="llm-modal" role="dialog" aria-modal="true" aria-labelledby="llm-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="llm-modal-title">⚙️ Configure LLM Provider</h3>
+      </div>
+      <div class="modal-body">
+        <p>Connect an LLM provider for full plain-English reasoning and multi-step tool calling (stored in server memory for this session).</p>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="llm-provider">Provider</label>
+            <select id="llm-provider">
+              <option value="openai">OpenAI (api.openai.com)</option>
+              <option value="gemini">Google Gemini (OpenAI-compatible endpoint)</option>
+              <option value="anthropic">Anthropic Claude</option>
+              <option value="deepseek">DeepSeek</option>
+              <option value="openrouter">OpenRouter (openrouter.ai)</option>
+              <option value="ollama">Ollama (Local — http://localhost:11434)</option>
+              <option value="custom">Custom / Self-Hosted Router Endpoint</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="llm-model-input">Model Name</label>
+            <input type="text" id="llm-model-input" placeholder="e.g. gpt-4o, gemini-2.5-flash, llama3.1" />
+          </div>
+          <div class="form-field">
+            <label for="llm-base-url">Base URL (optional)</label>
+            <input type="text" id="llm-base-url" placeholder="Leave blank to use provider default" />
+          </div>
+          <div class="form-field">
+            <label for="llm-api-key">API Key (leave blank for local Ollama)</label>
+            <input type="password" id="llm-api-key" placeholder="sk-... / AIza..." autocomplete="off" />
+          </div>
+          <div id="llm-test-result" class="text-muted" style="font-size: 0.8rem;"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="llm-clear-btn">Disconnect</button>
+        <button type="button" class="btn btn-secondary" id="llm-test-btn">Test Connection</button>
+        <button type="button" class="btn btn-secondary" id="llm-cancel-btn">Cancel</button>
+        <button type="button" class="btn btn-primary" id="llm-save-btn">Save &amp; Connect</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Portal Login Overlay -->
+  <div class="auth-overlay" id="auth-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="auth-logo-wrap">
+          <img src="/static/kubepilot_avatar.svg" alt="KubePilot logo" class="brand-logo-img" />
+        </div>
+        <div class="auth-brand-text">
+          <h2 id="auth-title">Sign in to KubePilot</h2>
+          <p class="text-muted">Kubernetes AI Diagnostics &amp; Operations Portal</p>
+        </div>
+      </div>
+      <form id="auth-form" class="form-grid auth-form-grid">
+        <div class="form-field">
+          <label for="auth-username">Username</label>
+          <input type="text" id="auth-username" placeholder="Enter username" autocomplete="username" required />
+        </div>
+        <div class="form-field">
+          <label for="auth-password">Password</label>
+          <div class="auth-password-wrap">
+            <input type="password" id="auth-password" placeholder="Enter password" autocomplete="current-password" required />
+            <button type="button" class="auth-eye-btn" id="auth-toggle-pw" title="Show/Hide password" aria-label="Show password">👁</button>
+          </div>
+        </div>
+        <div class="auth-error" id="auth-error" style="display: none;"></div>
+        <button type="submit" class="btn btn-primary auth-submit-btn" id="auth-submit-btn">
+          Sign In
+        </button>
+      </form>
+      <div class="auth-footer-note">
+        Protected by cluster Secret credentials • RBAC-Aware Gateway
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/portal_ui.js"></script>
+</body>
+</html>

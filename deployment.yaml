@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kubepilot
+  namespace: kubepilot
+  labels:
+    app: kubepilot
+spec:
+  replicas: 1
+  # Ensure the old pod terminates cleanly before the new pod mounts the ReadWriteOnce SQLite volume
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: kubepilot
+  template:
+    metadata:
+      labels:
+        app: kubepilot
+    spec:
+      # Consumes the user-created ServiceAccount and its bound ClusterRoles from access/
+      serviceAccountName: kubepilot-sa
+      containers:
+        - name: kubepilot
+          image: amazingatul/kubepilot:v13
+          imagePullPolicy: Always 
+          command: ["python3", "server.py"]
+          ports:
+            - containerPort: 8080
+              name: http
+          envFrom:
+            - configMapRef:
+                name: kubepilot-config
+                optional: true
+            - secretRef:
+                name: kubepilot-secrets
+                optional: true
+          volumeMounts:
+            - name: kubepilot-data
+              mountPath: /app/data
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+      volumes:
+        - name: kubepilot-data
+          persistentVolumeClaim:
+            claimName: kubepilot-pvc

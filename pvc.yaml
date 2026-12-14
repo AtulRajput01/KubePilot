@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kubepilot-pvc
+  namespace: kubepilot
+  labels:
+    app: kubepilot
+spec:
+  storageClassName: manual
+  accessModes:
+    - ReadWriteOnce
+  volumeName: kubepilot-pv
+  resources:
+    requests:
+      storage: 2Gi

@@ -1,0 +1,13 @@
+repos:
+  - repo: local
+    hooks:
+      - id: block-secret-files
+        name: Block committing secret manifests, env files, or private keys
+        entry: bash -c 'for f in "$@"; do case "$(basename "$f")" in secret.yaml|secrets.yaml|*.secret.yaml|.env|.env.*|*.pem|*.key|kubeconfig|*.kubeconfig) echo "ERROR: Refusing to commit secret file: $f" >&2; exit 1;; esac; done' --
+        language: system
+        types: [file]
+      - id: gitleaks
+        name: Scan staged changes for secrets (gitleaks)
+        entry: gitleaks git --pre-commit --staged --no-banner --redact -v --config=.gitleaks.toml
+        language: system
+        pass_filenames: false

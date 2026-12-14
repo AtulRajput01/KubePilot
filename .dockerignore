@@ -2,6 +2,9 @@
 .git
 .gitignore
 .dockerignore
+.gitleaks.toml
+.pre-commit-config.yaml
+scripts/
 
 # Secrets & Credentials (never send into Docker build context)
 .env

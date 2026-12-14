@@ -1,0 +1,28 @@
+title = "KubePilot Gitleaks configuration"
+
+[extend]
+# Inherit all built-in gitleaks secret detectors (AWS, GCP/Gemini, OpenAI, Anthropic, GitHub, PEM keys, etc.)
+useDefault = true
+
+[[rules]]
+id = "langfuse-secret-key"
+description = "Langfuse Secret API Key"
+regex = '''\bsk-lf-[0-9a-fA-F-]{20,}\b'''
+keywords = ["sk-lf-"]
+
+[[rules]]
+id = "langfuse-public-key"
+description = "Langfuse Public API Key"
+regex = '''\bpk-lf-[0-9a-fA-F-]{20,}\b'''
+keywords = ["pk-lf-"]
+
+[allowlist]
+description = "Allow synthetic test markers and redacted output placeholders"
+paths = [
+  '''^evals/results/''',
+]
+regexes = [
+  '''SYNTHETIC_''',
+  '''TEST_ONLY''',
+  '''\[REDACTED''',
+]
